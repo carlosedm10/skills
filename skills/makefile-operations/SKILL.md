@@ -1,6 +1,6 @@
 ---
 name: makefile-operations
-description: Manages Makefile-driven Docker Compose workflows with the fractal per-deployable hierarchy, bare-verb naming and scope ladders, compose-named lifecycle, logs/terminal ladders, graceful aggregates vs strict atomics, CI/local parity via a transport switch, and package manager tasks. Use when editing/running Makefile targets, naming targets, troubleshooting compose commands, managing backend/frontend dependencies, standardizing local dev commands, wiring GitHub Actions to make, or reviewing Makefile PRs.
+description: Manages Makefile-driven Docker Compose workflows with the fractal per-deployable hierarchy, bare-verb naming and scope ladders, compose-named lifecycle, logs/terminal ladders, graceful aggregates vs strict atomics, CI/local parity via a transport switch, and package manager tasks. Also covers self-contained components (setup embedded as a prerequisite, Docker-or-tmux process lifecycle, idempotent verbs). Use when editing/running Makefile targets, naming targets, troubleshooting compose commands, managing backend/frontend dependencies, standardizing local dev commands, wiring GitHub Actions to make, or reviewing Makefile PRs.
 ---
 
 # Makefile Operations
@@ -37,6 +37,15 @@ especially with Docker Compose services like backend, frontend, and database.
     ladder — CI workflows, dev-environment orchestrators, the README, teammates' muscle
     memory — breaks on a rename. Treat renames as breaking changes and update every caller in
     the same change.
+11. **Every component is self-contained.** Its own Makefile takes it from a fresh checkout to
+    running. One-time setup (env files, secret links, caches) is a **prerequisite of `up` and
+    `build`**, idempotent and a no-op when nothing is missing — never a separate verb someone has
+    to remember. See **Host Processes (no Docker)** for components without a container.
+12. **Every verb is idempotent.** Running it twice changes nothing the second time: `up` on a
+    running component is a no-op, `down` on a stopped one succeeds. Recovery is an idempotent
+    `up` that recreates what is missing, or `restore` — never a `repair` target.
+13. **Parsing is side-effect free.** No `$(shell …)` that does work at parse time, and none
+    inside recipes either (`make -n` expands recipes). Use `$$(…)` in the recipe's shell.
 
 ## Fractal Makefile Hierarchy
 
@@ -221,6 +230,43 @@ never a duplicate target. Recipes for the Django test runner and `coverage` live
 - Use `docker compose run --rm` for one-off commands where container lifecycle should end
   immediately.
 - For CI/non-interactive contexts, use `exec -T` to avoid TTY issues.
+
+## Host Processes (no Docker)
+
+A component that runs on the host (a dev server, a Rails process outside compose) keeps the
+SAME lifecycle verbs; only the transport changes. The Makefile owns a detached tmux window
+(session = the project/service, window = the component), so the process survives the terminal and
+any orchestrator can attach to it. Docker if the component has a compose service, tmux otherwise.
+
+```makefile
+TMUX_SESSION ?= PROJECT_SLUG
+TMUX_WINDOW  := web
+WEB_CMD      := pnpm dev --port 3000
+
+.PHONY: up down restart status logs
+
+up: prepare                    # setup embedded: the prerequisite, idempotent
+	@echo ":: up: web"
+	@tmux has-session -t $(TMUX_SESSION) 2>/dev/null || tmux new-session -d -s $(TMUX_SESSION) -n init
+	@tmux list-windows -t $(TMUX_SESSION) -F '#W' | grep -qx $(TMUX_WINDOW) \
+		|| tmux new-window -d -t $(TMUX_SESSION) -n $(TMUX_WINDOW) -c $(CURDIR) '$(WEB_CMD)'
+
+down:
+	@echo ":: down: web"
+	@tmux kill-window -t $(TMUX_SESSION):$(TMUX_WINDOW) 2>/dev/null || true
+
+restart: down up
+
+status:                        # one word, always exit 0
+	@tmux list-windows -t $(TMUX_SESSION) -F '#W' 2>/dev/null | grep -qx $(TMUX_WINDOW) && echo running || echo stopped
+
+logs:
+	@tmux capture-pane -p -S -200 -t $(TMUX_SESSION):$(TMUX_WINDOW)
+```
+
+- `up` is a no-op when the window exists; `down` succeeds when it does not.
+- No foreground `run` verb for orchestrators: a human who wants the process in the current
+  terminal attaches to the window (`tmux attach -t PROJECT_SLUG`).
 
 ## Terminal and Logs Conventions
 
@@ -478,6 +524,10 @@ When creating/updating `Makefile` targets:
 - [ ] Any renamed target: every external caller (CI, orchestrators, docs) updated in the
       same change.
 - [ ] Command safe for repeated local runs; user-facing echoes concise.
+- [ ] The component's Makefile alone gets it running from a fresh checkout; setup is a
+      prerequisite of `up`/`build`, not a verb.
+- [ ] Host processes run in a tmux window the Makefile owns, with the same verbs as compose.
+- [ ] No side-effecting `$(shell)` at parse time or inside recipes.
 
 ## Recommended Review Flow
 
