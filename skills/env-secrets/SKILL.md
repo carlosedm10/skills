@@ -1,87 +1,91 @@
 ---
 name: env-secrets
-description: Manages environment variables and secrets with direnv (.envrc), .env_template, and gitignored .env. Canonical source for .gitignore patterns. Use when scaffolding env files, setting up secret management, configuring direnv, or adding environment variables to a project.
+description: Manages environment variables and secrets the Factorial way — a committed .envrc with non-secret defaults that sources a gitignored .envrc.personal for secrets and personal overrides, loaded by direnv. Canonical source for .gitignore patterns. Use when scaffolding env files, setting up secret management, configuring direnv, adding environment variables, or wiring secrets into worktrees, Compose or CI.
 ---
 
 # Env Secrets
 
-Canonical skill for environment variables, secret management, and `.gitignore` patterns in scaffolded projects.
+Canonical skill for environment variables, secret management, and `.gitignore` patterns in scaffolded projects. It follows the convention of Factorial's repos (`factorial-it`, the monolith): **`.envrc` + `.envrc.personal`, never a root `.env`**.
 
 ## File contract
 
 | File | Committed? | Purpose |
 |------|------------|---------|
-| `.envrc` | Yes | direnv entrypoint; loads `.env` when you `cd` into the repo |
-| `.env_template` | Yes | Documents every required var with safe placeholder values |
-| `.env` | **No** | Real local secrets; created via `cp .env_template .env` |
+| `.envrc` | Yes | direnv entrypoint. Exports the **non-secret defaults** the project needs (ports, hosts, dev credentials of local containers) and documents, in comments, every secret a developer must provide. Ends with `source_env_if_exists .envrc.personal`. |
+| `.envrc.personal` | **No** | The developer's secrets (API keys, tokens) and any personal override. Sourced last, so it wins. |
+| `.envrc.local` | **No** | Optional, machine-generated secrets (written by a setup step, never by hand). Sourced before `.envrc.personal` when a project needs it. |
 
-**`.envrc` does not store secrets** — it is committed and tells direnv how to load them. Secrets live in `.env` (gitignored).
+- **No `.env_template` and no root `.env`.** The list of required secrets lives as comments in `.envrc`, next to the defaults, so there is one file to read.
+- A tool that insists on its own `.env` (dotenv in a Node app, Vite) gets a **generated** per-service `.env` from a Makefile prerequisite; it is gitignored and never edited by hand.
+- Values exported by direnv win over a dotenv file (dotenv never overrides the environment), so `.envrc` only exports what every service shares.
 
 ## Standard `.envrc` (repo root only)
 
 ```bash
-# Load local secrets (gitignored). Safe to commit — no values here.
-dotenv_if_exists .env
+# <Project> — shared local environment. Committed: defaults only, no secrets.
+#
+# Your own values and secrets go in .envrc.personal (gitignored), sourced at the end:
+#   export SOME_API_KEY=...
+#   export OTHER_TOKEN=...
+
+export PROJECT_DB_PORT=5432
+export PROJECT_APP_PORT=3000
+
+source_env_if_exists .envrc.personal
 ```
 
-Do not create `.envrc` in `backend/` or `frontend/` subdirs — root-only for this framework.
+Do not create `.envrc` in subdirectories unless a folder is its own deployable with its own direnv scope (as in a monorepo folder like `factorial-it/`).
 
 ## direnv setup (human-only)
 
-One-time machine setup:
+direnv is installed by factorial-mac-setup. Per project, the human approves the file once and again after every change to it:
 
 ```bash
-brew install direnv   # or: apt install direnv
-# add to ~/.zshrc or ~/.bashrc:
-eval "$(direnv hook zsh)"   # or bash
+direnv allow
 ```
 
-Per project (after scaffold):
-
-```bash
-cp .env_template .env
-# edit .env with real local values
-direnv allow .
-```
+**Never run `direnv allow` for the user**: it is the trust decision for code that runs in their shell. Tell them to run it.
 
 ## Scaffold workflow
 
 When invoked by **project-scaffold** or directly:
 
-1. **Create** `.envrc` from [reference.md](reference.md) (replace nothing — static template).
-2. **Create** `.env_template` with `PROJECT_SLUG` substituted and all required keys.
-3. **Create** `.gitignore` from the canonical template in [reference.md](reference.md).
-4. **Do not create** `.env` — tell the user to copy from template and run `direnv allow .`.
+1. **Create** `.envrc` from [reference.md](reference.md) with the project's defaults and the commented list of secrets.
+2. **Create** or extend `.gitignore` from the canonical template in [reference.md](reference.md).
+3. **Do not create** `.envrc.personal` — tell the user to create it with their secrets and run `direnv allow`.
 
 ## Secret layers
 
 | Layer | Source | Notes |
 |-------|--------|-------|
-| Local dev | `.env` via `.envrc`/direnv | Real secrets; never committed |
-| Docker Compose | `env_file: [.env]` at repo root | Same `.env` file Compose reads |
-| CI (lint/test) | `cp .env_template .env` | Safe dev defaults; see **github-actions** |
-| CI (production) | GitHub Secrets → env vars before `make` | Never written to `.env` in logs |
-| Production deploy | Server `.env` on the VPS (see **hetzner-deploy**) or PaaS secrets | Never committed; Actions must not rsync `.env` |
+| Local dev | `.envrc` + `.envrc.personal` via direnv | Make targets run commands under `direnv exec` so non-interactive callers (fdev) get them too |
+| fdev worktree | `.envrc.personal` **linked from the main checkout** (`WT_MAIN`) | The link is an idempotent prerequisite of `up`/`build` in the Makefile, never a manual step |
+| Docker Compose | Shell environment exported by direnv, read with `${VAR}` / `${VAR:-default}` interpolation | No `env_file: [.env]` |
+| CI (lint/test) | Workflow `env:` with safe values, or the Makefile's `?=` defaults | No secrets needed for checks |
+| CI (deploy) | GitHub Secrets → workflow `env:` before `make` | Never written to a file in the repo |
+| Production | The platform's secret store (Kubernetes secrets, Bitwarden) or the server-local `.env` of **hetzner-deploy** | Never committed |
 
 ## Rules
 
-1. **Never commit** `.env`, `.env.local`, or `.env.*.local`.
-2. **Never put secrets in `.envrc`** — only loader directives.
-3. **Never log secrets** in CI output.
-4. **Always document** new env vars in `.env_template` when adding features.
-5. **Always keep** `.envrc` at repo root — one loader for the whole stack.
+1. **Never commit** `.envrc.personal`, `.envrc.local` or a generated `.env`.
+2. **Never put secrets in `.envrc`** — only defaults that are safe to publish, plus comments naming the secrets.
+3. **Never log secrets** in CI output or in Makefile recipes.
+4. **Always document** a new secret as a comment in `.envrc` when a feature needs it.
+5. **`make clean` never deletes** `.envrc.personal` or any file holding a developer's own values.
+6. **Never run `direnv allow`** on the user's behalf.
 
 ## Integration
 
 | Consumer | How it reads env |
 |----------|-----------------|
-| direnv / shell | `.envrc` → `.env` |
-| Docker Compose | `env_file: [.env]` in compose.yaml |
-| FastAPI | `pydantic-settings` / `DATABASE_URL` from env |
-| DRF | `os.environ` / `python-dotenv` in settings |
-| GitHub Actions | `cp .env_template .env` or GitHub Secrets → `env:` block |
-| Makefile | Inherits shell env when run locally; CI uses workflow env |
+| direnv / shell | `.envrc` → `.envrc.personal` |
+| Makefile | `direnv exec <repo> <cmd>` when direnv is installed, so fdev and plain shells get the same env |
+| Docker Compose | Exported shell variables, `${VAR:-default}` in `compose.yaml` |
+| Node (dotenv) / Vite | A generated, gitignored per-service `.env`; shared secrets still come from the environment |
+| FastAPI | `pydantic-settings` reading the environment |
+| DRF | `os.environ` in settings |
+| GitHub Actions | Workflow `env:` (safe values) or GitHub Secrets |
 
 ## Additional resources
 
-- File templates (`.envrc`, `.env_template`, `.gitignore`): [reference.md](reference.md)
+- File templates (`.envrc`, `.gitignore`) and the worktree link recipe: [reference.md](reference.md)

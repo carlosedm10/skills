@@ -1,26 +1,33 @@
 # Env Secrets reference templates
 
-Replace `PROJECT_SLUG` with the project slug.
+Replace `PROJECT_SLUG` and the example variables with the project's own.
 
 ## .envrc
 
 ```bash
-# Load local secrets (gitignored). Safe to commit — no values here.
-dotenv_if_exists .env
+# PROJECT_SLUG — shared local environment. Committed: defaults only, no secrets.
+#
+# Your own values and secrets go in .envrc.personal (gitignored), sourced at the end, so they win:
+#   export SECRET_KEY=...
+#   export SOME_PROVIDER_API_KEY=...
+
+export POSTGRES_USER=postgres
+export POSTGRES_PASSWORD=postgres          # local container only
+export POSTGRES_DB=PROJECT_SLUG
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/PROJECT_SLUG
+export DEBUG=true
+
+source_env_if_exists .envrc.personal
 ```
 
-## .env_template
+Every exported value must be safe to publish. A key that is secret anywhere (even a dev API key) is only named in a comment.
 
-```env
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
-POSTGRES_DB=PROJECT_SLUG
-DATABASE_URL=postgresql://postgres:postgres@postgres-PROJECT_SLUG:5432/PROJECT_SLUG
-SECRET_KEY=change-me-in-production
-DEBUG=true
+## .envrc.personal (created by the developer, never committed)
+
+```bash
+export SECRET_KEY=<generate one>
+export SOME_PROVIDER_API_KEY=<yours>
 ```
-
-Add project-specific keys below as features are built. Every key here must have a safe placeholder — never real secrets.
 
 ## .gitignore (canonical)
 
@@ -28,6 +35,8 @@ Use this as the single source of truth. Other skills link here instead of duplic
 
 ```
 # Environment
+.envrc.personal
+.envrc.local
 .env
 .env.local
 .env.*.local
@@ -68,16 +77,23 @@ postgres_data_*/
 alembic/versions/*.pyc
 ```
 
-## CI secret injection
+`.env` stays ignored because tools that need one get a generated copy; it is never the place for secrets.
 
-For lint/test CI, safe defaults are enough:
+## Linking secrets into an fdev worktree
 
-```yaml
-- name: Create .env from template
-  run: cp .env_template .env
+A worktree checkout has no `.envrc.personal`. The Makefile links it from the main checkout as an idempotent prerequisite of `up`/`build` (fdev passes `WT_MAIN`; outside a worktree it is the repo itself, and nothing happens):
+
+```makefile
+WT_MAIN ?= $(CURDIR)
+
+prepare-secrets:
+	@[ "$(WT_MAIN)" -ef "$(CURDIR)" ] || [ -e .envrc.personal ] || [ ! -f "$(WT_MAIN)/.envrc.personal" ] \
+		|| ln -s "$(WT_MAIN)/.envrc.personal" .envrc.personal
 ```
 
-For production secrets in CI, inject via GitHub Secrets as workflow env vars — do not commit them:
+## CI
+
+Checks need no secrets: rely on the Makefile's `?=` defaults or a workflow `env:` block with safe values. Deploy secrets come from GitHub Secrets:
 
 ```yaml
 env:
@@ -86,14 +102,3 @@ env:
 ```
 
 If a Makefile target needs to assemble CI env, add `make ci-env` first (Makefile parity rule from **github-actions**), then call it from the workflow.
-
-## Per-developer overrides (optional, not scaffolded by default)
-
-Developers may add a gitignored `.env.local` and extend `.envrc` manually:
-
-```bash
-dotenv_if_exists .env
-dotenv_if_exists .env.local
-```
-
-Do not scaffold `.env.local` by default — keep the base contract simple.

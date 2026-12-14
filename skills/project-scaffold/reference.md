@@ -42,9 +42,8 @@ Use the canonical template from [env-secrets/reference.md](../env-secrets/refere
 ## Post-scaffold verification checklist
 
 ```
-- [ ] .envrc committed (direnv loader, no secrets)
-- [ ] .env_template exists with all required keys
-- [ ] .env in .gitignore (user creates locally)
+- [ ] .envrc committed (defaults only, secrets named in comments, sources .envrc.personal)
+- [ ] .envrc.personal in .gitignore (user creates locally)
 - [ ] backend/ has pyproject.toml
 - [ ] frontend/ exists (if applicable)
 - [ ] docker/ has 3 Dockerfiles (if Docker enabled)

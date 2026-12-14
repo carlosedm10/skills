@@ -70,7 +70,7 @@ Triggers on `push` to `main`. Runs:
 
 | Scenario | Approach |
 |----------|----------|
-| Lint/test (PR checks) | `cp .env_template .env` — safe dev defaults from **env-secrets** |
+| Lint/test (PR checks) | No env file: Makefile `?=` defaults or a workflow `env:` block with safe values (**env-secrets**) |
 | Production deploy | GitHub Secrets → `env:` block on workflow/job; never commit to repo |
 | Custom CI env assembly | Add `make ci-env` target first, then call it from workflow |
 
@@ -112,7 +112,7 @@ Never add the tool command directly to the workflow YAML.
 | Skill | Role |
 |-------|------|
 | makefile-operations | Defines the CI contract targets |
-| env-secrets | `.env_template` for CI defaults; GitHub Secrets for production |
+| env-secrets | `.envrc` defaults locally; workflow `env:` and GitHub Secrets in CI |
 | dockerization-template | Docker setup that `make build` / `make start` use |
 | hetzner-deploy | Production `deploy.yml` (rsync + remote compose); keep CI and deploy separate |
 | project-scaffold | Invokes this skill as final scaffold step |

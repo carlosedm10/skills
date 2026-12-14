@@ -24,9 +24,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Create .env from template
-        run: cp .env_template .env
-
       - name: Build
         run: make build
 
@@ -64,9 +61,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Create .env from template
-        run: cp .env_template .env
-
       - name: Build
         run: make build
 
@@ -98,7 +92,7 @@ Add release/deploy steps only as Makefile targets:
 
 ## CI secrets (production deploys)
 
-For lint/test, `cp .env_template .env` is sufficient (safe dev defaults). For production secrets, inject via GitHub Secrets — see **env-secrets/reference.md** for the pattern.
+Lint and test need no env file: the Makefile's `?=` defaults (or a workflow `env:` block with safe values) are enough. For production secrets, inject via GitHub Secrets — see **env-secrets/reference.md** for the pattern.
 
 ```yaml
 jobs:

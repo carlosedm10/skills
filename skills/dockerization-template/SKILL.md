@@ -9,9 +9,8 @@ description: Scaffolds local dev Docker setup with compose.yaml at repo root and
 
 ```
 repo-root/
-├── .envrc                 # committed — direnv loader (see env-secrets)
-├── .env_template          # committed — documented keys
-├── .env                   # gitignored — local secrets
+├── .envrc                 # committed — defaults (see env-secrets)
+├── .envrc.personal        # gitignored — local secrets
 ├── compose.yaml
 ├── docker/
 │   ├── backend.Dockerfile
@@ -43,7 +42,7 @@ Keep service names stable — the Makefile and `docker compose` commands referen
 1. **Collect**: `PROJECT_SLUG`, backend type (`fastapi` | `drf`), frontend type (`react` | `next` | none), Python version, Bun version, Postgres major, host ports (default backend `8000`, frontend `3000`, postgres `5432`).
 2. **Create** `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `docker/postgresql.Dockerfile` from [reference.md](reference.md); pick the backend/frontend variant.
 3. **Create** `compose.yaml` from reference; wire `DATABASE_URL` to the postgres service hostname (`postgres-{PROJECT_SLUG}`).
-4. **Ensure** env files exist via **env-secrets** (`.envrc`, `.env_template`, `.gitignore`); Compose reads `env_file: [.env]`.
+4. **Ensure** env files exist via **env-secrets** (`.envrc`, `.gitignore`); Compose reads the variables direnv exports, with `${VAR:-default}` interpolation.
 5. **Add** minimal Makefile targets: `build`, `start`, `stop` (see makefile-operations skill).
 6. **Verify**: `docker compose config`, then `make build` or `docker compose up --build -d`.
 
@@ -90,12 +89,12 @@ Keep service names stable — the Makefile and `docker compose` commands referen
 
 - Image: `postgres:16-alpine` in compose; optional thin `docker/postgresql.Dockerfile` extending `postgres:16` for custom init later.
 - **Healthcheck** on postgres; backend `depends_on` with `condition: service_healthy`.
-- Named volume for data; env from `.env` with compose defaults: `${POSTGRES_USER:-postgres}` etc.
+- Named volume for data; env from the direnv-exported shell, with compose defaults: `${POSTGRES_USER:-postgres}` etc.
 - Healthcheck user must match `POSTGRES_USER` if not using default `postgres`.
 
 ### Compose cross-cutting
 
-- `env_file: [.env]` on backend and postgres.
+- `environment:` entries interpolated from the shell (`${DATABASE_URL}`), never `env_file: [.env]`.
 - Dedicated bridge network per project (`appnet_{PROJECT_SLUG}`).
 - `frontend` `depends_on: [backend]` when frontend exists; backend waits on healthy postgres only.
 - Do not put production/nginx/certbot in this template — VPS production is **hetzner-deploy** (`compose.prod.yaml` + shared Caddy).
@@ -110,7 +109,7 @@ Keep service names stable — the Makefile and `docker compose` commands referen
 - [ ] Postgres healthcheck + backend depends_on condition
 - [ ] Frontend: Bun image, frozen lockfile install, node_modules anonymous volume
 - [ ] Correct backend command (uvicorn vs runserver) and frontend port mapping
-- [ ] .envrc committed, .env_template committed, .env gitignored (see **env-secrets**)
+- [ ] .envrc committed, .envrc.personal gitignored (see **env-secrets**)
 - [ ] make build / start / stop (or documented compose commands)
 ```
 

@@ -11,8 +11,6 @@ services:
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
-    env_file:
-      - .env
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres-PROJECT_SLUG:5432/${POSTGRES_DB:-POSTGRES_DB}
       - UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -33,8 +31,6 @@ services:
     build:
       context: .
       dockerfile: docker/postgresql.Dockerfile
-    env_file:
-      - .env
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
@@ -169,11 +165,6 @@ CMD ["bun", "run", "dev", "--", "--hostname", "0.0.0.0"]
 FROM postgres:16-alpine
 ```
 
-## .env_template
+## Environment
 
-```env
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
-POSTGRES_DB=PROJECT_SLUG
-DATABASE_URL=postgresql://postgres:postgres@postgres-PROJECT_SLUG:5432/PROJECT_SLUG
-```
+Compose reads the variables direnv exports from `.envrc` (defaults) and `.envrc.personal` (secrets); see **env-secrets**. The `${VAR:-default}` fallbacks above keep `docker compose up` working without direnv. Do not add `env_file: [.env]`.

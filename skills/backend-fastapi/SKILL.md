@@ -15,7 +15,7 @@ Use **backend-drf** instead when the project needs Django admin, complex permiss
 
 ## Environment
 
-Settings read from env vars (`DATABASE_URL`, etc.). Locally, **env-secrets** loads them via `.envrc`/direnv from gitignored `.env`. In Docker, Compose passes the same `.env` via `env_file`.
+Settings read from env vars (`DATABASE_URL`, etc.). Locally, **env-secrets** exports them through direnv: defaults in `.envrc`, secrets in gitignored `.envrc.personal`. In Docker, Compose interpolates the same exported variables into `environment:`.
 
 ## Stack
 

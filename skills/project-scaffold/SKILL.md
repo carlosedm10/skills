@@ -25,9 +25,8 @@ Do not assume — ask the user:
 
 ```
 PROJECT_ROOT/
-├── .envrc                 # committed — direnv loader
-├── .env_template          # committed — documented keys
-├── .env                   # gitignored — local secrets (user creates)
+├── .envrc                 # committed — defaults + names of the secrets
+├── .envrc.personal        # gitignored — your secrets (user creates)
 ├── .gitignore             # from env-secrets reference
 ├── backend/
 ├── frontend/              # omitted if backend-only
@@ -49,7 +48,7 @@ Execute in this order, reading and applying each sibling skill:
 
 | Step | Skill | Action |
 |------|-------|--------|
-| 1 | `env-secrets` | `.envrc`, `.env_template`, `.gitignore` |
+| 1 | `env-secrets` | `.envrc`, `.gitignore` |
 | 2 | `backend-fastapi` or `backend-drf` | Backend stubs + pyproject.toml |
 | 3 | `frontend-react` or `frontend-next` | Frontend dir + human-init commands (skip if no frontend) |
 | 4 | `dockerization-template` | Dockerfiles + compose.yaml |
@@ -59,7 +58,7 @@ Execute in this order, reading and applying each sibling skill:
 
 ## Step 1 — Environment and gitignore
 
-Read and apply **env-secrets** with `PROJECT_SLUG` from intake. Creates `.envrc`, `.env_template`, and `.gitignore`. Do not create `.env` — the user copies from template after scaffold.
+Read and apply **env-secrets** with `PROJECT_SLUG` from intake. Creates `.envrc` (defaults, with the secrets named in comments) and `.gitignore`. Do not create `.envrc.personal` — the user writes their secrets there after scaffold.
 
 See [env-secrets/reference.md](../env-secrets/reference.md) for file templates.
 
@@ -119,8 +118,7 @@ bunx --bun shadcn@latest init
 bun add lucide-react
 
 ### Environment (direnv)
-cp .env_template .env
-# edit .env with your local values
+# put your secrets in .envrc.personal (the names are in .envrc)
 direnv allow .
 
 ### Start development
@@ -148,8 +146,7 @@ bunx --bun shadcn@latest init
 bun add lucide-react
 
 ### Environment (direnv)
-cp .env_template .env
-# edit .env with your local values
+# put your secrets in .envrc.personal (the names are in .envrc)
 direnv allow .
 
 ### Start development
