@@ -1,6 +1,6 @@
 ---
 name: frontend-react
-description: Scaffolds React webapps with Vite, Bun, shadcn/ui, and lucide-react icons. Official create commands are human-only — the agent provides exact bun commands and configures shadcn after init. Use when creating React webapps or when project-scaffold selects React over Next.
+description: Scaffolds React webapps with Vite, Bun, shadcn/ui, lucide-react icons, and Biome. Official create commands are human-only — the agent provides exact bun commands and configures shadcn after init. Use when creating React webapps or when project-scaffold selects React over Next or React Native.
 ---
 
 # Frontend React
@@ -11,7 +11,7 @@ description: Scaffolds React webapps with Vite, Bun, shadcn/ui, and lucide-react
 - Client-heavy UIs with rich state management
 - Projects that do not need SSR or static site generation
 
-Use **frontend-next** for landing pages, marketing sites, or projects needing SSR/SSG.
+Use **frontend-next** for landing pages, marketing sites, or projects needing SSR/SSG. Use **frontend-react-native** for iOS/Android apps.
 
 ## Stack
 
@@ -22,6 +22,8 @@ Use **frontend-next** for landing pages, marketing sites, or projects needing SS
 | shadcn/ui | Component library |
 | lucide-react | Icons |
 | Tailwind CSS | Styling (installed via shadcn) |
+| Biome (`@biomejs/biome`) | Formatter and linter |
+| `tsc --noEmit` | Type-checking (Biome does not replace `tsc`) |
 
 ## Directory layout (after human init)
 
@@ -30,6 +32,7 @@ frontend/
 ├── package.json
 ├── bun.lock
 ├── tsconfig.json
+├── biome.json
 ├── vite.config.ts
 ├── index.html
 ├── components.json        # shadcn config
@@ -91,8 +94,17 @@ bun add lucide-react
 bunx --bun shadcn@latest add button card input
 ```
 
-4. **Configure** `vite.config.ts` for Docker dev (`server.host: true`, port `5173`).
-5. **Add** `lint` script to `package.json` if missing (for Makefile `lint-frontend` target).
+4. **Add Biome** (exact pin) and init config:
+
+```bash
+bun add -d -E @biomejs/biome
+bunx biome init
+```
+
+Write `biome.json` from [reference.md](reference.md) if needed. Prefer 2-space indent so it matches the Vite template.
+
+5. **Configure** `vite.config.ts` for Docker dev (`server.host: true`, port `5173`).
+6. **Set** `package.json` scripts to the block below (`lint`, `lint:fix`, `format`, `test`).
 
 ## vite.config.ts (Docker-friendly)
 
@@ -122,20 +134,22 @@ export default defineConfig({
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "tsc --noEmit",
-    "format": "prettier --write .",
+    "lint": "biome check . && tsc --noEmit",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "bun test",
     "preview": "vite preview"
   }
 }
 ```
 
-Add ESLint when the project needs stricter linting; update the `lint` script accordingly.
-`format` is what `make format-frontend` runs. Add Prettier as a dev dependency (`bun add -d prettier`) when scaffolding.
+`format` is what `make format-frontend` runs. `lint:fix` is what `make lint-fix-frontend` runs.
 
 ## Agent may write
 
 - `vite.config.ts` adjustments for Docker
 - `components.json` after shadcn init
+- `biome.json`
 - Component files, pages, hooks
 - `package.json` script additions
 
@@ -155,4 +169,4 @@ Add ESLint when the project needs stricter linting; update the `lint` script acc
 
 ## Additional resources
 
-- Full command sequence: [reference.md](reference.md)
+- Full command sequence and `biome.json`: [reference.md](reference.md)

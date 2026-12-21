@@ -9,7 +9,7 @@ I'll scaffold a new project. A few questions first:
 
 1. **Project slug** (lowercase, no spaces — e.g. `acme`): ?
 2. **Backend**: FastAPI (default, lightweight API) or DRF (Django admin, complex permissions)?
-3. **Frontend**: React/Vite (webapp), Next (landing/SSR), or none (backend-only)?
+3. **Frontend**: React/Vite (webapp), Next (landing/SSR), React Native/Expo (iOS/Android), or none (backend-only)?
 4. **Docker + Postgres**: yes (default) or no?
 ```
 
@@ -27,6 +27,22 @@ test:
 
 Adjust compose.yaml to remove `frontend-PROJECT_SLUG` service.
 
+## React Native scaffold
+
+Keep `frontend/` (or `mobile/`). Omit `docker/frontend.Dockerfile` and the `frontend-PROJECT_SLUG` compose service. Backend and Postgres still use Docker when Docker is enabled.
+
+Makefile frontend targets run on the host:
+
+```makefile
+lint-frontend:
+	cd frontend && bun run lint
+
+test-frontend:
+	cd frontend && bun run test
+```
+
+Human-init uses `bunx create-expo-app@latest frontend --template default` (see **frontend-react-native**). Start the app with `cd frontend && bun run start` after `make up`.
+
 ## No-Docker scaffold
 
 Skip steps 4 (dockerization) partially:
@@ -37,7 +53,7 @@ Skip steps 4 (dockerization) partially:
 
 ## .gitignore
 
-Use the canonical template from [env-secrets/reference.md](../env-secrets/reference.md). Do not duplicate it here.
+Use the canonical template from [env-secrets/reference.md](../env-secrets/reference.md). Do not duplicate it here. For React Native, add the Expo entries from **frontend-react-native**.
 
 ## Post-scaffold verification checklist
 
@@ -46,7 +62,8 @@ Use the canonical template from [env-secrets/reference.md](../env-secrets/refere
 - [ ] .envrc.personal in .gitignore (user creates locally)
 - [ ] backend/ has pyproject.toml
 - [ ] frontend/ exists (if applicable)
-- [ ] docker/ has 3 Dockerfiles (if Docker enabled)
+- [ ] docker/ has backend + postgresql Dockerfiles (if Docker enabled)
+- [ ] docker/frontend.Dockerfile exists for React/Next; omitted for React Native
 - [ ] compose.yaml at repo root (if Docker enabled)
 - [ ] Makefile has lint, test, build targets
 - [ ] .github/workflows/ci.yml calls only make targets

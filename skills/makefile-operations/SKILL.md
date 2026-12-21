@@ -27,7 +27,7 @@ especially with Docker Compose services like backend, frontend, and database.
    - `down` with `--remove-orphans` when tearing down
 5. Keep backend and frontend package managers isolated:
    - Backend: `uv` in backend container
-   - Frontend: `bun` in frontend container
+   - Frontend: `bun` in frontend container (React / Next). React Native has no frontend container — run `bun` in `frontend/` (or `mobile/`) on the host.
 6. Use service-specific logs and shells instead of broad noisy commands.
 7. **Aggregates degrade, atomics don't** — see **Aggregates vs Atomics**.
 8. If a command can be destructive, call it out clearly before proposing/running it.
@@ -187,7 +187,7 @@ Every scaffolded project must expose these aggregate targets for GitHub Actions:
 |--------|---------|
 | `lint` | Runs `lint-backend` + `lint-frontend` |
 | `lint-backend` | `uv run ruff check` in backend container |
-| `lint-frontend` | `bun run lint` in frontend container |
+| `lint-frontend` | `bun run lint` in frontend container (host `cd frontend && bun run lint` for React Native) |
 | `test` | Runs `test-backend` + `test-frontend` |
 | `test-backend` | stack test runner in backend container (see backend skill) |
 | `test-frontend` | frontend test command (if configured) |
@@ -382,7 +382,7 @@ lint-fix-backend:
 	docker compose exec -T backend-PROJECT_SLUG sh -c "uv run ruff check --fix ."
 
 lint-fix-frontend:
-	docker compose exec -T frontend-PROJECT_SLUG sh -c "bun run lint --fix"
+	docker compose exec -T frontend-PROJECT_SLUG sh -c "bun run lint:fix"
 
 lint-fix:
 	make lint-fix-backend
@@ -393,12 +393,14 @@ Three aggregates, each with two atomics:
 
 | Aggregate | Backend | Frontend |
 |-----------|---------|----------|
-| `format` | `ruff format` | `bun run format` |
-| `lint-fix` | `ruff check --fix` | `bun run lint --fix` |
-| `lint` | `ruff check` | `bun run lint` |
+| `format` | `ruff format` | `bun run format` (`biome format --write .`) |
+| `lint-fix` | `ruff check --fix` | `bun run lint:fix` (`biome check --write .`) |
+| `lint` | `ruff check` | `bun run lint` (`biome check . && tsc --noEmit`) |
 
-Append extra style tools (Prettier already in `format`, i18n key sort, …) to `format-frontend`.
-Scaffolds must ship a `format` script in `package.json`.
+Frontend TypeScript/JavaScript uses **Biome** (`@biomejs/biome`) for format and lint. Keep `tsc --noEmit` in the `lint` script so types are still checked. `lint` includes `tsc`, so `lint-fix-frontend` runs `bun run lint:fix`.
+
+Append extra style tools (i18n key sort, …) to `format-frontend`.
+Scaffolds must ship `format`, `lint`, and `lint:fix` scripts in `package.json`.
 
 ## Backend operations by stack
 
@@ -420,7 +422,8 @@ Keep `migrate` as the bare verb at every layer. Do not duplicate those recipes h
 
 ### Frontend (`bun`)
 
-- Run bun commands in frontend service context.
+- Run bun commands in frontend service context for React (Vite) and Next.
+- React Native has no frontend container. Run the same `bun` recipes with `cd frontend && …` (or `mobile/`) on the host. See **React Native (host frontend)** in [reference.md](reference.md).
 - Keep lockfile regeneration explicit and reproducible.
 - Pair frontend formatting and project-specific checks in one target when practical.
 
@@ -505,6 +508,8 @@ bun-lock-regenerate:
 
 Frontend is **bun**, not npm. If a legacy repo uses npm, mirror the same verbs (`npm-add`,
 `npm-install`, …) rather than mixing managers in one Makefile.
+
+For React Native, replace `docker compose exec -T frontend-PROJECT_SLUG` with `cd frontend &&` on every `bun-*` target.
 
 ## Target Design Checklist
 

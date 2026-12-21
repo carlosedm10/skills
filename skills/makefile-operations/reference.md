@@ -154,7 +154,7 @@ lint-fix-backend:
 	docker compose exec -T backend-PROJECT_SLUG uv run ruff check --fix .
 
 lint-fix-frontend:
-	docker compose exec -T frontend-PROJECT_SLUG bun run lint --fix
+	docker compose exec -T frontend-PROJECT_SLUG bun run lint:fix
 
 lint-fix:
 	make lint-fix-backend
@@ -194,6 +194,56 @@ Same as FastAPI except:
 2. After `up`/`build`, echo the Django local URLs from that same file instead of the generic
    backend origin.
 3. Change `test-backend` to the Django runner in **backend-drf** (do not keep pytest).
+
+## React Native (host frontend)
+
+React Native / Expo has no frontend container. Keep backend and Postgres on Docker. Point every frontend recipe at the host directory (`frontend/` or `mobile/`).
+
+Replace the frontend package, lint, format, and test recipes:
+
+```makefile
+bun-install:
+	cd frontend && bun install
+
+bun-add:
+	cd frontend && bun add $(PKG)
+
+bun-update:
+	cd frontend && bun update $(PKG)
+
+bun-remove:
+	cd frontend && bun remove $(PKG)
+
+bun-lock-regenerate:
+	cd frontend && bun install --lockfile-only
+
+lint-frontend:
+	cd frontend && bun run lint
+
+format-frontend:
+	cd frontend && bun run format
+
+lint-fix-frontend:
+	cd frontend && bun run lint:fix
+
+test-frontend:
+	cd frontend && bun run test
+```
+
+`package.json` scripts (Biome + `tsc`):
+
+```json
+{
+  "lint": "biome check . && tsc --noEmit",
+  "lint:fix": "biome check --write .",
+  "format": "biome format --write .",
+  "test": "bun test"
+}
+```
+
+Omit `frontend-shell` and `logs-frontend` (no compose service). After `up`/`build`, echo the backend URL and tell the user to run `cd frontend && bun run start`. `make up` does not start Expo.
+
+CI still calls `make lint` and `make test`. The runner needs Bun on `PATH` for the frontend recipes.
 
 ## Backend-only variant
 

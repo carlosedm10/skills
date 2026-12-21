@@ -18,6 +18,7 @@ Do not assume — ask the user:
 3. **Frontend type**:
    - **React** (Vite) — webapps, dashboards, SPAs
    - **Next** — landing pages, marketing sites, SSR
+   - **React Native (Expo)** — iOS/Android apps
    - **None** — backend-only
 4. **Include Docker + Postgres?** (default: yes)
 
@@ -32,7 +33,7 @@ PROJECT_ROOT/
 ├── frontend/              # omitted if backend-only
 ├── docker/
 │   ├── backend.Dockerfile
-│   ├── frontend.Dockerfile
+│   ├── frontend.Dockerfile    # omitted for React Native
 │   └── postgresql.Dockerfile
 ├── .github/
 │   └── workflows/
@@ -42,6 +43,8 @@ PROJECT_ROOT/
 └── compose.yaml
 ```
 
+React Native keeps `frontend/` (or `mobile/` if the user asked) on the host. There is no frontend container.
+
 ## Scaffold sequence
 
 Execute in this order, reading and applying each sibling skill:
@@ -50,7 +53,7 @@ Execute in this order, reading and applying each sibling skill:
 |------|-------|--------|
 | 1 | `env-secrets` | `.envrc`, `.gitignore` |
 | 2 | `backend-fastapi` or `backend-drf` | Backend stubs + pyproject.toml |
-| 3 | `frontend-react` or `frontend-next` | Frontend dir + human-init commands (skip if no frontend) |
+| 3 | `frontend-react`, `frontend-next`, or `frontend-react-native` | Frontend dir + human-init commands (skip if no frontend) |
 | 4 | `dockerization-template` | Dockerfiles + compose.yaml |
 | 5 | `makefile-operations` | Makefile with CI-facing targets |
 | 6 | `github-actions` | Workflows calling only `make` targets |
@@ -61,6 +64,8 @@ Execute in this order, reading and applying each sibling skill:
 Read and apply **env-secrets** with `PROJECT_SLUG` from intake. Creates `.envrc` (defaults, with the secrets named in comments) and `.gitignore`. Do not create `.envrc.personal` — the user writes their secrets there after scaffold.
 
 See [env-secrets/reference.md](../env-secrets/reference.md) for file templates.
+
+For React Native, add the Expo ignore entries from **frontend-react-native**.
 
 ## Step 2 — Backend
 
@@ -75,6 +80,7 @@ Based on intake answer:
 
 - **React** → read and apply **frontend-react** (human-only bun create)
 - **Next** → read and apply **frontend-next** (human-only bun create)
+- **React Native (Expo)** → read and apply **frontend-react-native** (human-only `bunx create-expo-app`)
 - **None** → skip
 
 ## Step 4 — Docker
@@ -83,7 +89,7 @@ Read and apply **dockerization-template** with:
 
 - `PROJECT_SLUG` from intake
 - Backend variant: `fastapi` or `drf`
-- Frontend variant: `react`, `next`, or omit frontend service
+- Frontend variant: `react`, `next`, `react-native` (omit frontend Dockerfile and compose service), or omit frontend service
 
 ## Step 5 — Makefile
 
@@ -93,9 +99,13 @@ Read and apply **makefile-operations**. Use the reference template matching the 
 - `lint`, `lint-backend`, `lint-frontend`
 - `test`, `test-backend`, `test-frontend`
 
+For React Native, frontend recipes run `bun` in `frontend/` on the host — not `docker compose exec`.
+
 ## Step 6 — GitHub Actions
 
 Read and apply **github-actions**. Create `.github/workflows/ci.yml` (and optionally `main.yml`). Every step must call `make <target>`.
+
+For React Native, install Bun on the runner so `make lint-frontend` / `make test-frontend` can run. Backend + Postgres can still use Docker.
 
 ## Step 7 — Human-init checklist
 
@@ -116,6 +126,8 @@ cd frontend
 bun install
 bunx --bun shadcn@latest init
 bun add lucide-react
+bun add -d -E @biomejs/biome
+bunx biome init
 
 ### Environment (direnv)
 # put your secrets in .envrc.personal (the names are in .envrc)
@@ -140,7 +152,7 @@ uv run django-admin startproject config .
 uv run python manage.py startapp users api/users
 
 ### Frontend
-bunx create-next-app@latest frontend --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --use-bun
+bunx create-next-app@latest frontend --typescript --tailwind --biome --app --src-dir --import-alias "@/*" --use-bun
 cd frontend
 bunx --bun shadcn@latest init
 bun add lucide-react
@@ -152,6 +164,32 @@ direnv allow .
 ### Start development
 make build
 make up
+```
+
+### FastAPI + React Native (Expo) example
+
+```
+## You run these (agent cannot execute):
+
+### Backend
+cd backend
+uv sync
+
+### Frontend (Expo — runs on the host, not in Docker)
+bunx create-expo-app@latest frontend --template default
+cd frontend
+bun install
+bun add -d -E @biomejs/biome
+bunx biome init
+
+### Environment (direnv)
+# put your secrets in .envrc.personal (the names are in .envrc)
+direnv allow .
+
+### Start development
+make build
+make up
+cd frontend && bun run start
 ```
 
 ## Decision guide (for intake questions)
@@ -174,6 +212,7 @@ Help the user choose frontend:
 | Landing page, marketing, SEO | Next |
 | Blog, docs site with SSG | Next |
 | Internal tool, no SEO needs | React (Vite) |
+| iOS/Android app, Expo, app stores | React Native (Expo) |
 
 ## Sibling skill map
 
@@ -186,6 +225,7 @@ flowchart TD
   scaffold --> frontendChoice{Frontend?}
   frontendChoice -->|Webapp| react[frontend-react]
   frontendChoice -->|Landing| next[frontend-next]
+  frontendChoice -->|Mobile| native[frontend-react-native]
   scaffold --> docker[dockerization-template]
   scaffold --> makefile[makefile-operations]
   scaffold --> gh[github-actions]
@@ -195,7 +235,7 @@ flowchart TD
 
 ## Rules
 
-1. **Never execute** human-only commands (`django-admin`, `bun create`, `shadcn init`, `direnv allow`).
+1. **Never execute** human-only commands (`django-admin`, `bun create`, `bunx create-expo-app`, `shadcn init`, `direnv allow`).
 2. **Always ask** intake questions before scaffolding — do not guess.
 3. **Always chain** sibling skills rather than inlining their content.
 4. **Always create** CI-facing Makefile targets before GitHub Actions workflows.
