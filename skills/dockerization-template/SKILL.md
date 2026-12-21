@@ -1,6 +1,6 @@
 ---
 name: dockerization-template
-description: Scaffolds local dev Docker setup with compose.yaml at repo root and docker/*.Dockerfile for backend, frontend, and PostgreSQL. Use when dockerizing a project, adding compose.yaml, creating docker/ Dockerfiles, or matching the full-stack dev stack (FastAPI or DRF backend, React or Next + Bun frontend, Postgres).
+description: Scaffolds local dev Docker setup with compose.yaml at repo root and docker/*.Dockerfile for backend, frontend, and PostgreSQL. Use when dockerizing a project, adding compose.yaml, creating docker/ Dockerfiles, or matching the full-stack dev stack (FastAPI or DRF backend, React or Next + Bun frontend, Postgres). Omit the frontend image when the client is React Native (Expo).
 ---
 
 # Dockerization Template
@@ -14,10 +14,10 @@ repo-root/
 ├── compose.yaml
 ├── docker/
 │   ├── backend.Dockerfile
-│   ├── frontend.Dockerfile
+│   ├── frontend.Dockerfile    # omitted when frontend is React Native
 │   └── postgresql.Dockerfile
 ├── backend/               # app source (mounted in dev)
-├── frontend/
+├── frontend/              # host-only for React Native (Expo)
 └── Makefile               # pair with makefile-operations skill
 ```
 
@@ -39,8 +39,8 @@ Keep service names stable — the Makefile and `docker compose` commands referen
 
 ## Scaffold workflow
 
-1. **Collect**: `PROJECT_SLUG`, backend type (`fastapi` | `drf`), frontend type (`react` | `next` | none), Python version, Bun version, Postgres major, host ports (default backend `8000`, frontend `3000`, postgres `5432`).
-2. **Create** `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `docker/postgresql.Dockerfile` from [reference.md](reference.md); pick the backend/frontend variant.
+1. **Collect**: `PROJECT_SLUG`, backend type (`fastapi` | `drf`), frontend type (`react` | `next` | `react-native` | none), Python version, Bun version, Postgres major, host ports (default backend `8000`, frontend `3000`, postgres `5432`).
+2. **Create** `docker/backend.Dockerfile`, `docker/postgresql.Dockerfile`, and (for React/Next only) `docker/frontend.Dockerfile` from [reference.md](reference.md); pick the backend/frontend variant.
 3. **Create** `compose.yaml` from reference; wire `DATABASE_URL` to the postgres service hostname (`postgres-{PROJECT_SLUG}`).
 4. **Ensure** env files exist via **env-secrets** (`.envrc`, `.gitignore`); Compose reads the variables direnv exports, with `${VAR:-default}` interpolation.
 5. **Add** minimal Makefile targets: `build`, `start`, `stop` (see makefile-operations skill).
@@ -75,6 +75,14 @@ Keep service names stable — the Makefile and `docker compose` commands referen
 - Dev: `bun run dev` (ensure `package.json` binds `0.0.0.0` or pass `--hostname 0.0.0.0`).
 - Same anonymous `node_modules` volume pattern.
 
+### React Native (Expo) — no frontend container
+
+- Skip `docker/frontend.Dockerfile`.
+- Skip the `frontend-PROJECT_SLUG` compose service.
+- Backend and Postgres still use Docker as usual.
+- The app runs on the host via Expo / Xcode / Android Studio (`cd frontend && bun run start`).
+- Makefile frontend targets run `bun` in `frontend/` (or `mobile/`) — see **makefile-operations**.
+
 ## Design rules
 
 ### Backend (Python + uv)
@@ -96,25 +104,26 @@ Keep service names stable — the Makefile and `docker compose` commands referen
 
 - `environment:` entries interpolated from the shell (`${DATABASE_URL}`), never `env_file: [.env]`.
 - Dedicated bridge network per project (`appnet_{PROJECT_SLUG}`).
-- `frontend` `depends_on: [backend]` when frontend exists; backend waits on healthy postgres only.
+- `frontend` `depends_on: [backend]` when a web frontend container exists; backend waits on healthy postgres only. React Native has no frontend service.
 - Do not put production/nginx/certbot in this template — VPS production is **hetzner-deploy** (`compose.prod.yaml` + shared Caddy).
 
 ## Checklist
 
 ```
 - [ ] compose.yaml at repo root
-- [ ] docker/backend.Dockerfile, frontend.Dockerfile, postgresql.Dockerfile
+- [ ] docker/backend.Dockerfile and postgresql.Dockerfile
+- [ ] docker/frontend.Dockerfile for React/Next; omitted for React Native
 - [ ] build.context: . and dockerfile: docker/<name>.Dockerfile
 - [ ] Backend venv at /opt/venv, not under mounted /app
 - [ ] Postgres healthcheck + backend depends_on condition
-- [ ] Frontend: Bun image, frozen lockfile install, node_modules anonymous volume
-- [ ] Correct backend command (uvicorn vs runserver) and frontend port mapping
+- [ ] Web frontend: Bun image, frozen lockfile install, node_modules anonymous volume
+- [ ] Correct backend command (uvicorn vs runserver) and frontend port mapping (web only)
 - [ ] .envrc committed, .envrc.personal gitignored (see **env-secrets**)
 - [ ] make build / start / stop (or documented compose commands)
 ```
 
 ## Additional resources
 
-- Full file templates (FastAPI, DRF, React, Next): [reference.md](reference.md)
+- Full file templates (FastAPI, DRF, React, Next, React Native omit-frontend): [reference.md](reference.md)
 - Env/secrets and `.gitignore`: **env-secrets** skill
 - Makefile targets, exec vs run, logs: **makefile-operations** skill

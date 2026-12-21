@@ -79,6 +79,12 @@ Same as above except backend `command`:
     command: uv run python manage.py runserver 0.0.0.0:8000
 ```
 
+## compose.yaml — FastAPI + React Native (Expo)
+
+Same as FastAPI + React except **omit** the `frontend-PROJECT_SLUG` service. Keep backend + Postgres. The Expo app runs on the host (`cd frontend && bun run start`) and calls the API at `http://localhost:8000` (iOS simulator) or `http://10.0.2.2:8000` (Android emulator).
+
+Do not add `docker/frontend.Dockerfile`.
+
 ## compose.yaml — FastAPI + Next
 
 Same as FastAPI + React except frontend ports and command:

@@ -21,7 +21,7 @@ npx agent-skills-template@latest install --help
 
 | Path | Purpose |
 |------|---------|
-| [`skills/`](skills/) | Your skills (`<name>/SKILL.md` plus optional files) |
+| [`skills/`](skills/) | Your skills (`<name>/SKILL.md` plus optional files). Includes `frontend-react`, `frontend-next`, and `frontend-react-native`. |
 | [`skill-template/`](skill-template/) | Starter files for `./install new <name>` |
 | [`install`](install) | Interactive installer (uses [gum](https://github.com/charmbracelet/gum) when available) |
 | [`lib/`](lib/README.md) | Installer machinery — shared helpers and per-platform scripts |

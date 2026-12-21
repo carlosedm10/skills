@@ -106,6 +106,7 @@ Never add the tool command directly to the workflow YAML.
 - Backend-only: workflow calls `make lint` and `make test` (Makefile aggregates skip missing frontend).
 - Frontend-only: same pattern; Makefile aggregates skip missing backend.
 - No Docker: use Makefile targets that run tools directly (still `make lint`, `make test`).
+- React Native: backend + Postgres may still use Docker; frontend lint/test run `bun` on the runner. Install Bun in a setup step, then keep `run: make lint` / `run: make test`.
 
 ## Integration with sibling skills
 
