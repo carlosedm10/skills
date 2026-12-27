@@ -375,6 +375,9 @@ Keep this file in sync with **env-secrets** (`.env` gitignored). Prefer
 Does not duplicate lint/test (those stay in `ci.yml` via **github-actions**).
 Rsync **must** exclude `.env`.
 
+On a self-hosted runner the key file below survives the job: delete it in a final `if: always()` step, or
+use an agent and stop it. **ci-cd** covers that and a deploy without downtime.
+
 Default: deploy on push to `main`. Gate with branch protection (required CI
 checks) so a red `ci.yml` cannot merge. Alternatives below if you cannot use
 branch protection.

@@ -66,6 +66,10 @@ On the server:
 Laptop key → interactive `root` or `deploy`. Actions key → `deploy` only, for
 rsync + `docker compose`.
 
+This is the simple version: the server builds, and the app restarts on each deploy. That is fine for a
+small app that can be down for a few seconds. To build elsewhere and only pull, or to deploy without
+downtime, follow **ci-cd** on top of this layout.
+
 ## Intake (ask before writing files)
 
 Do not guess collision-prone values. Ask:
@@ -169,7 +173,9 @@ Firewall: **22, 80, 443** only. Do not expose loopback app ports.
 
 1. **One edge per machine** — do not install a second Caddy/nginx that binds 80/443.
 2. **Apps bind loopback only** — `127.0.0.1:WEB_LOOPBACK_PORT:…`, never `0.0.0.0`.
-3. **`.env` is server-local** — rsync must exclude it; Actions must not scp it.
+3. **`.env` never comes from git** — rsync must exclude it. Either it is edited only on the server, or
+   the deploy renders it from the GitHub `production` environment (**ci-cd**). Pick one: with both, a
+   deploy overwrites what somebody changed by hand.
 4. **New app = new folder + new ports + new Caddy snippet + new DNS.** Same VPS,
    same `deploy` user. Do not repeat bootstrap.
 5. **Do not commit secrets** — no private keys, no production `.env`, no real
@@ -196,6 +202,7 @@ Short checklist:
 |-------|------|
 | dockerization-template | Local `compose.yaml`; this skill adds `compose.prod.yaml` |
 | github-actions | CI via `make`; this skill adds `deploy.yml` after CI |
+| ci-cd | Builds outside the server, blue/green, migrations, runners and disk |
 | env-secrets | `.env` gitignore contract; production `.env` lives on the VPS |
 
 ## Additional resources

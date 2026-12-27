@@ -17,10 +17,10 @@ Before creating workflows, verify the project Makefile exposes:
 
 | Target | CI usage |
 |--------|----------|
-| `make build` | Build Docker images |
+| `make build` | Build Docker images, when the checks run inside them |
 | `make lint` | Lint backend + frontend |
 | `make test` | Test backend + frontend |
-| `make up` | Start stack (CI integration tests) |
+| `make up` | Start what the tests need: the whole stack, or only the database |
 | `make down` | Tear down stack |
 
 If any target is missing, create it via **makefile-operations** before writing workflows.
@@ -45,13 +45,17 @@ flowchart LR
   test --> down["make down"]
 ```
 
+The build step is optional. Checks that run on the runner itself, with only the database in a
+container, are often much faster; **ci-cd** explains when.
+
 ## Workflow templates
 
 See [reference.md](reference.md) for full YAML files.
 
 ### ci.yml (PR + push)
 
-Triggers on `pull_request` and `push` to `main`. Runs:
+Triggers on `pull_request` and `push` to `main`. If a deploy workflow already runs or reuses this
+CI, drop the `push` trigger: the same commit would be tested twice. Runs:
 
 1. `make build`
 2. `make up`
@@ -88,7 +92,7 @@ See **env-secrets** for the full local/CI/production secret layers.
 2. **Use `docker compose`** via Makefile, not directly in YAML (except Docker setup step).
 3. **Always tear down** with `make down` in a final step with `if: always()`.
 4. **Set env vars** from GitHub Secrets via workflow `env:` only when the Makefile target expects them — do not pass secrets to ad-hoc commands.
-5. **Pin action versions** (`actions/checkout@v4`, `docker/setup-buildx-action@v3`).
+5. **Pin action versions** (`actions/checkout@v4`, `docker/setup-buildx-action@v3`). Leave the buildx action out on self-hosted runners: each run leaves a builder and a large volume behind.
 6. **Use `-T` flag** is handled inside Makefile targets (`exec -T`), not in workflow YAML.
 
 ## Adding a new CI step
@@ -115,6 +119,7 @@ Never add the tool command directly to the workflow YAML.
 | makefile-operations | Defines the CI contract targets |
 | env-secrets | `.envrc` defaults locally; workflow `env:` and GitHub Secrets in CI |
 | dockerization-template | Docker setup that `make build` / `make start` use |
+| ci-cd | The decisions: jobs, native or Docker checks, reuse on deploy, runners |
 | hetzner-deploy | Production `deploy.yml` (rsync + remote compose); keep CI and deploy separate |
 | project-scaffold | Invokes this skill as final scaffold step |
 

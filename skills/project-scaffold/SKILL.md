@@ -229,6 +229,7 @@ flowchart TD
   scaffold --> docker[dockerization-template]
   scaffold --> makefile[makefile-operations]
   scaffold --> gh[github-actions]
+  gh -->|slow CI, own runners, deploys| cicd[ci-cd]
   fastapi --> pytestTests[fastapi-test-generation]
   drf --> djangoTests[django-test-generation]
 ```

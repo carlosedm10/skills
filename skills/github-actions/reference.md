@@ -2,6 +2,8 @@
 
 Replace `PROJECT_SLUG` only if workflow needs project-specific env vars.
 
+For a native job on a self-hosted runner, or a deploy that reuses this CI, see **ci-cd**.
+
 ## .github/workflows/ci.yml
 
 ```yaml
