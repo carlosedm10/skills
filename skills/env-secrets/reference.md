@@ -63,6 +63,9 @@ dist/
 .turbo/
 out/
 
+# Rust
+target/
+
 # Docker
 postgres_data_*/
 

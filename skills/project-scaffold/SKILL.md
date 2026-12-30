@@ -15,6 +15,7 @@ Do not assume — ask the user:
 2. **Backend type**:
    - **FastAPI** (default) — lightweight REST APIs
    - **DRF** — Django admin, complex permissions, heavy ORM workflows
+   - **Rust** — CLIs, background agents, native cores, services where speed or memory matter
 3. **Frontend type**:
    - **React** (Vite) — webapps, dashboards, SPAs
    - **Next** — landing pages, marketing sites, SSR
@@ -52,7 +53,7 @@ Execute in this order, reading and applying each sibling skill:
 | Step | Skill | Action |
 |------|-------|--------|
 | 1 | `env-secrets` | `.envrc`, `.gitignore` |
-| 2 | `backend-fastapi` or `backend-drf` | Backend stubs + pyproject.toml |
+| 2 | `backend-fastapi`, `backend-drf` or `rust-project` | Backend stubs + pyproject.toml, or the Rust crate and its checks |
 | 3 | `frontend-react`, `frontend-next`, or `frontend-react-native` | Frontend dir + human-init commands (skip if no frontend) |
 | 4 | `dockerization-template` | Dockerfiles + compose.yaml |
 | 5 | `makefile-operations` | Makefile with CI-facing targets |
@@ -73,6 +74,7 @@ Based on intake answer:
 
 - **FastAPI** → read and apply **backend-fastapi**
 - **DRF** → read and apply **backend-drf** (human-only Django init)
+- **Rust** → read and apply **rust-project**. The crate runs on the host, in `backend/`, or at the repo root when it is the whole project
 
 ## Step 3 — Frontend
 
@@ -88,7 +90,7 @@ Based on intake answer:
 Read and apply **dockerization-template** with:
 
 - `PROJECT_SLUG` from intake
-- Backend variant: `fastapi` or `drf`
+- Backend variant: `fastapi` or `drf`. With Rust, omit the backend Dockerfile and service: Docker only provides Postgres, if the project needs it
 - Frontend variant: `react`, `next`, `react-native` (omit frontend Dockerfile and compose service), or omit frontend service
 
 ## Step 5 — Makefile
@@ -101,11 +103,15 @@ Read and apply **makefile-operations**. Use the reference template matching the 
 
 For React Native, frontend recipes run `bun` in `frontend/` on the host — not `docker compose exec`.
 
+For Rust, the crate owns its Makefile (`lint`, `test`, `audit`, `check`) and the root only forwards to it.
+
 ## Step 6 — GitHub Actions
 
 Read and apply **github-actions**. Create `.github/workflows/ci.yml` (and optionally `main.yml`). Every step must call `make <target>`.
 
 For React Native, install Bun on the runner so `make lint-frontend` / `make test-frontend` can run. Backend + Postgres can still use Docker.
+
+For Rust, use the job in **rust-project**: it installs the pinned toolchain, cargo-nextest and cargo-deny.
 
 ## Step 7 — Human-init checklist
 
@@ -192,6 +198,23 @@ make up
 cd frontend && bun run start
 ```
 
+### Rust example (no frontend)
+
+```
+## You run these (agent cannot execute):
+
+### Tools (once per machine)
+brew install cargo-nextest cargo-deny
+
+### Environment (direnv)
+# put your secrets in .envrc.personal (the names are in .envrc)
+direnv allow .
+
+### Start development
+make build
+make check
+```
+
 ## Decision guide (for intake questions)
 
 Help the user choose backend:
@@ -203,6 +226,7 @@ Help the user choose backend:
 | Complex role-based permissions with Django ecosystem | DRF |
 | Async-heavy, OpenAPI-first | FastAPI |
 | Team knows Django well | DRF |
+| CLI, background agent, desktop native core | Rust |
 
 Help the user choose frontend:
 
@@ -222,6 +246,7 @@ flowchart TD
   scaffold --> backendChoice{Backend?}
   backendChoice -->|API| fastapi[backend-fastapi]
   backendChoice -->|Admin/DRF| drf[backend-drf]
+  backendChoice -->|CLI/agent/native| rust[rust-project]
   scaffold --> frontendChoice{Frontend?}
   frontendChoice -->|Webapp| react[frontend-react]
   frontendChoice -->|Landing| next[frontend-next]

@@ -111,6 +111,7 @@ Never add the tool command directly to the workflow YAML.
 - Frontend-only: same pattern; Makefile aggregates skip missing backend.
 - No Docker: use Makefile targets that run tools directly (still `make lint`, `make test`).
 - React Native: backend + Postgres may still use Docker; frontend lint/test run `bun` on the runner. Install Bun in a setup step, then keep `run: make lint` / `run: make test`.
+- Rust: no Docker. Install the pinned toolchain, cargo-nextest and cargo-deny in setup steps, then `run: make check`. The job is in **rust-project**.
 
 ## Integration with sibling skills
 

@@ -27,6 +27,7 @@ especially with Docker Compose services like backend, frontend, and database.
    - `down` with `--remove-orphans` when tearing down
 5. Keep backend and frontend package managers isolated:
    - Backend: `uv` in backend container
+   - Rust: `cargo` on the host, in the crate's folder (see **rust-project**)
    - Frontend: `bun` in frontend container (React / Next). React Native has no frontend container — run `bun` in `frontend/` (or `mobile/`) on the host.
 6. Use service-specific logs and shells instead of broad noisy commands.
 7. **Aggregates degrade, atomics don't** — see **Aggregates vs Atomics**.
@@ -410,6 +411,7 @@ This skill is stack-agnostic. Splice one section into the Makefile from the back
 |---------|-------|------------------|
 | Django / DRF | **backend-drf** | `# ----------------------------- Django ----------------------------- #` |
 | FastAPI | **backend-fastapi** | `# ----------------------------- FastAPI / Alembic ----------------------------- #` |
+| Rust | **rust-project** | The crate's whole Makefile: `lint`, `test`, `audit`, `check` |
 
 Keep `migrate` as the bare verb at every layer. Do not duplicate those recipes here.
 
@@ -558,3 +560,4 @@ When asked to review a `Makefile`:
 - Full Makefile starter templates: [reference.md](reference.md)
 - Django `manage.py` targets: **backend-drf**
 - Alembic targets: **backend-fastapi**
+- Cargo targets: **rust-project**
